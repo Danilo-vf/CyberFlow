@@ -16,7 +16,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: danilovf/cyberflow-backend
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/cyberflow-backend
           tags: |
             type=semver,pattern={{version}}
             type=sha
