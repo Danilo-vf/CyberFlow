@@ -27,8 +27,10 @@ USER app
 
 EXPOSE 5000
 
-# Trocar /incidentes por /health depois que o PR do Gui entrar
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/incidentes', timeout=3)"
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"
 
-CMD ["sh", "-c", "python -c 'import app; app.init_db()' && exec gunicorn --bind 0.0.0.0:5000 --workers 2 app:app"]
+# 1 worker + threads: as métricas do Prometheus ficam em memória, então um único
+# processo mantém a contagem de /metrics correta (com 2 workers cada scrape
+# pegaria só a contagem de um deles).
+CMD ["sh", "-c", "python -c 'import app; app.init_db()' && exec gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 app:app"]
