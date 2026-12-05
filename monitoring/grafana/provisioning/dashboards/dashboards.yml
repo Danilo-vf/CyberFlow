@@ -1,0 +1,10 @@
+# Carrega automaticamente os dashboards (arquivos .json) da pasta abaixo.
+apiVersion: 1
+
+providers:
+  - name: CyberFlow
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards
