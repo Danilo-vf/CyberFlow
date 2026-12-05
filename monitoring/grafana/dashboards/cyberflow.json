@@ -591,7 +591,8 @@
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMax": 0.05
           },
           "color": {
             "mode": "palette-classic"
