@@ -1,23 +1,63 @@
-const API_URL = '/api/incidentes'; 
+const API_URL = '/api/incidentes';
+const STATUS_OPCOES = ['Aberto', 'Em Análise', 'Resolvido'];
 
 const form = document.getElementById('incident-form');
+const btnSalvar = document.getElementById('btn-salvar');
 const tableBody = document.getElementById('table-body');
+const feedbackBanner = document.getElementById('feedback-banner');
+
+let feedbackTimeout = null;
 
 form.addEventListener('submit', salvarIncidente);
-document.addEventListener('DOMContentLoaded', listarIncidentes);
+listarIncidentes();
+
+function mostrarFeedback(mensagem, tipo = 'erro') {
+    if (!feedbackBanner) return;
+
+    feedbackBanner.textContent = mensagem;
+    feedbackBanner.style.display = 'block';
+
+    if (tipo === 'erro') {
+        feedbackBanner.style.backgroundColor = 'rgba(220, 38, 38, 0.15)';
+        feedbackBanner.style.border = '1px solid #ef4444';
+        feedbackBanner.style.color = '#fca5a5';
+    } else {
+        feedbackBanner.style.backgroundColor = 'rgba(22, 163, 74, 0.15)';
+        feedbackBanner.style.border = '1px solid #22c55e';
+        feedbackBanner.style.color = '#86efac';
+    }
+
+    clearTimeout(feedbackTimeout);
+    feedbackTimeout = setTimeout(() => {
+        feedbackBanner.style.display = 'none';
+    }, 5000);
+}
+
+async function requisitar(url, options = {}) {
+    const response = await fetch(url, options);
+
+    if (!response.ok) {
+        let mensagem = `Erro HTTP ${response.status}`;
+        try {
+            const errData = await response.json();
+            mensagem = errData.erro || mensagem;
+        } catch {
+            // Resposta não veio em JSON (ex.: erro HTML do Nginx)
+        }
+        throw new Error(mensagem);
+    }
+
+    return response.json();
+}
 
 async function listarIncidentes() {
     try {
-        tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Carregando incidentes...</td></tr>';
-        
-        const response = await fetch(API_URL);
-        if (!response.ok) throw new Error('Erro ao buscar incidentes');
-        
-        const incidentes = await response.json();
+        renderizarMensagemTabela('Carregando incidentes...');
+        const incidentes = await requisitar(API_URL);
         renderizarTabela(incidentes);
     } catch (error) {
         console.error(error);
-        tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: red;">Erro ao carregar os dados. O servidor pode estar inicializando.</td></tr>';
+        renderizarMensagemTabela('Erro ao carregar os dados. O servidor pode estar inicializando.', true);
     }
 }
 
@@ -25,83 +65,130 @@ async function salvarIncidente(e) {
     e.preventDefault();
 
     const payload = {
-        titulo: document.getElementById('titulo').value,
-        categoria: document.getElementById('categoria').value,
-        descricao: document.getElementById('descricao').value
+        titulo: document.getElementById('titulo').value.trim(),
+        categoria: document.getElementById('categoria').value.trim(),
+        descricao: document.getElementById('descricao').value.trim()
     };
 
+    const textoOriginal = btnSalvar.textContent;
+    btnSalvar.disabled = true;
+    btnSalvar.textContent = 'Salvando...';
+
     try {
-        const response = await fetch(API_URL, {
+        await requisitar(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
 
-        if (!response.ok) {
-            const errData = await response.json();
-            throw new Error(errData.erro || 'Erro ao salvar incidente');
-        }
-
-        form.reset(); 
-        listarIncidentes(); 
+        form.reset();
+        mostrarFeedback('Incidente registrado com sucesso.', 'sucesso');
+        await listarIncidentes();
     } catch (error) {
         console.error(error);
-        alert(`Ocorreu um erro: ${error.message}`);
+        mostrarFeedback(`Ocorreu um erro: ${error.message}`, 'erro');
+    } finally {
+        btnSalvar.disabled = false;
+        btnSalvar.textContent = textoOriginal;
     }
 }
 
-async function atualizarStatus(id, novoStatus) {
+async function atualizarStatus(id, novoStatus, selectElement) {
     if (!novoStatus) return;
 
     try {
-        const response = await fetch(`${API_URL}/${id}/status`, {
+        await requisitar(`${API_URL}/${id}/status`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: novoStatus })
         });
 
-        if (!response.ok) {
-            const errData = await response.json();
-            throw new Error(errData.erro || 'Erro ao atualizar status');
-        }
-
-        listarIncidentes(); 
+        mostrarFeedback(`Status do incidente #${id} atualizado para "${novoStatus}".`, 'sucesso');
+        await listarIncidentes();
     } catch (error) {
         console.error(error);
-        alert(`Erro ao mudar status: ${error.message}`);
-        listarIncidentes(); 
+        if (selectElement) selectElement.value = '';
+        mostrarFeedback(`Erro ao mudar status: ${error.message}`, 'erro');
     }
+}
+
+function renderizarMensagemTabela(texto, isErro = false) {
+    tableBody.innerHTML = '';
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.style.textAlign = 'center';
+    if (isErro) td.style.color = '#ef4444';
+    td.textContent = texto;
+    tr.appendChild(td);
+    tableBody.appendChild(tr);
+}
+
+function criarSelectStatus(incidente) {
+    const select = document.createElement('select');
+    select.className = 'status-select';
+    select.setAttribute('aria-label', `Alterar status do incidente #${incidente.id}`);
+
+    const optPadrao = document.createElement('option');
+    optPadrao.value = '';
+    optPadrao.disabled = true;
+    optPadrao.selected = true;
+    optPadrao.textContent = 'Alterar status...';
+    select.appendChild(optPadrao);
+
+    STATUS_OPCOES.forEach(statusTexto => {
+        const opt = document.createElement('option');
+        opt.value = statusTexto;
+        opt.textContent = statusTexto;
+        select.appendChild(opt);
+    });
+
+    select.addEventListener('change', (e) => {
+        atualizarStatus(incidente.id, e.target.value, e.target);
+    });
+
+    return select;
 }
 
 function renderizarTabela(incidentes) {
     tableBody.innerHTML = '';
 
     if (incidentes.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Nenhum incidente registrado.</td></tr>';
+        renderizarMensagemTabela('Nenhum incidente registrado.');
         return;
     }
 
     incidentes.forEach(incidente => {
         const tr = document.createElement('tr');
-        const statusClass = incidente.status.replace(' ', '');
+        const statusClass = incidente.status.replace(/\s+/g, '');
 
-        tr.innerHTML = `
-            <td>#${incidente.id}</td>
-            <td>${incidente.titulo}</td>
-            <td>${incidente.categoria}</td>
-            <td style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${incidente.descricao}">
-                ${incidente.descricao}
-            </td>
-            <td><span class="badge badge-${statusClass}">${incidente.status}</span></td>
-            <td>
-                <select class="status-select" onchange="atualizarStatus(${incidente.id}, this.value)">
-                    <option value="" disabled selected>Alterar status...</option>
-                    <option value="Aberto">Aberto</option>
-                    <option value="Em Análise">Em Análise</option>
-                    <option value="Resolvido">Resolvido</option>
-                </select>
-            </td>
-        `;
+        const tdId = document.createElement('td');
+        tdId.textContent = `#${incidente.id}`;
+
+        const tdTitulo = document.createElement('td');
+        tdTitulo.textContent = incidente.titulo;
+
+        const tdCategoria = document.createElement('td');
+        tdCategoria.textContent = incidente.categoria;
+
+        const tdDescricao = document.createElement('td');
+        tdDescricao.style.maxWidth = '250px';
+        tdDescricao.style.whiteSpace = 'nowrap';
+        tdDescricao.style.overflow = 'hidden';
+        tdDescricao.style.textOverflow = 'ellipsis';
+        tdDescricao.title = incidente.descricao;
+        tdDescricao.textContent = incidente.descricao;
+
+        const tdStatus = document.createElement('td');
+        const spanBadge = document.createElement('span');
+        spanBadge.className = `badge badge-${statusClass}`;
+        spanBadge.textContent = incidente.status;
+        tdStatus.appendChild(spanBadge);
+
+        const tdAcoes = document.createElement('td');
+        tdAcoes.appendChild(criarSelectStatus(incidente));
+
+        tr.append(tdId, tdTitulo, tdCategoria, tdDescricao, tdStatus, tdAcoes);
         tableBody.appendChild(tr);
     });
 }

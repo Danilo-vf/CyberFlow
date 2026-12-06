@@ -12,18 +12,20 @@
         <p>Centro de Operações de Segurança (SOC)</p>
     </header>
 
+    <div id="feedback-banner" role="status" aria-live="polite" style="display: none; max-width: 1200px; margin: 1rem auto 0; padding: 0.85rem 1.25rem; border-radius: 6px; font-weight: 500; text-align: center;"></div>
+
     <div class="container">
         <aside class="panel form-panel">
             <h2 id="form-title">Registrar Incidente</h2>
             <form id="incident-form">
                 <div class="form-group">
                     <label for="titulo">Título do Incidente</label>
-                    <input type="text" id="titulo" name="titulo" required placeholder="Ex: E-mail malicioso RH">
+                    <input type="text" id="titulo" name="titulo" required maxlength="150" placeholder="Ex: E-mail malicioso RH">
                 </div>
 
                 <div class="form-group">
                     <label for="categoria">Categoria (Tipo de Ataque)</label>
-                    <input type="text" id="categoria" name="categoria" required placeholder="Ex: Phishing, Ransomware..." list="lista-categorias">
+                    <input type="text" id="categoria" name="categoria" required maxlength="80" placeholder="Ex: Phishing, Ransomware..." list="lista-categorias">
                     <datalist id="lista-categorias">
                         <option value="Phishing"></option>
                         <option value="Ransomware"></option>
@@ -37,7 +39,7 @@
 
                 <div class="form-group">
                     <label for="descricao">Descrição</label>
-                    <textarea id="descricao" name="descricao" rows="4" required placeholder="Detalhes técnicos do evento..."></textarea>
+                    <textarea id="descricao" name="descricao" rows="4" required maxlength="1000" placeholder="Detalhes técnicos do evento..."></textarea>
                 </div>
 
                 <div class="form-actions">
@@ -52,12 +54,12 @@
                 <table id="incident-table">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Título</th>
-                            <th>Categoria</th>
-                            <th>Descrição</th>
-                            <th>Status Atual</th>
-                            <th>Ações</th>
+                            <th scope="col">ID</th>
+                            <th scope="col">Título</th>
+                            <th scope="col">Categoria</th>
+                            <th scope="col">Descrição</th>
+                            <th scope="col">Status Atual</th>
+                            <th scope="col">Ações</th>
                         </tr>
                     </thead>
                     <tbody id="table-body">
