@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 
 import pytest
 
@@ -30,7 +31,6 @@ def test_health_retorna_503_quando_banco_indisponivel(client, tmp_path):
     app.DB_NAME = str(tmp_path / "pasta-que-nao-existe" / "x.db")
 
     response = client.get("/health")
-
     assert response.status_code == 503
     assert response.get_json() == {"status": "erro", "db": "erro"}
 
@@ -42,12 +42,16 @@ def test_metrics_expoe_metricas_do_cyberflow(client):
 
     response = client.get("/metrics")
     body = response.get_data(as_text=True)
-
     assert response.status_code == 200
     assert response.content_type.startswith("text/plain")
     assert 'cyberflow_http_requests_total{method="GET",route="/incidentes",status="200"}' in body
     assert "cyberflow_http_request_duration_seconds_bucket" in body
-    assert "process_resident_memory_bytes" in body
+
+    # O prometheus_client expõe métricas padrão de processo somente no Linux.
+    # No Windows (ambiente local de desenvolvimento), essa métrica não existe.
+    # A asserção permanece ativa no Linux, inclusive na CI e no container Docker.
+    if sys.platform.startswith("linux"):
+        assert "process_resident_memory_bytes" in body
 
 
 def test_health_e_metrics_nao_contam_como_trafego(client):
@@ -55,7 +59,6 @@ def test_health_e_metrics_nao_contam_como_trafego(client):
     client.get("/metrics")
 
     body = client.get("/metrics").get_data(as_text=True)
-
     assert 'route="/health"' not in body
     assert 'route="/metrics"' not in body
 
@@ -71,7 +74,6 @@ def test_rota_inexistente_retorna_404_em_json(client):
 
 def test_metodo_nao_permitido_retorna_405_em_json(client):
     response = client.delete("/incidentes")
-
     assert response.status_code == 405
     assert response.get_json() == {"erro": "Método não permitido"}
     assert "GET" in response.headers["Allow"]
@@ -120,7 +122,6 @@ def test_erro_inesperado_retorna_500_em_json(client, monkeypatch):
 )
 def test_criar_incidente_com_entrada_invalida_retorna_400(client, payload):
     response = client.post("/incidentes", json=payload)
-
     assert response.status_code == 400
     assert response.get_json()["erro"]
     assert client.get("/incidentes").get_json() == []
@@ -146,7 +147,6 @@ def test_atualizar_status_com_corpo_que_nao_e_objeto_retorna_400(client, corpo):
 
 def test_atualizar_status_que_nao_e_texto_retorna_400(client):
     response = client.patch("/incidentes/1/status", json={"status": 5})
-
     assert response.status_code == 400
     assert "Status inválido" in response.get_json()["erro"]
 
@@ -173,7 +173,6 @@ def test_formatador_json_gera_uma_linha_com_os_campos_de_requisicao():
 
     linha = app.FormatadorJSON().format(registro)
     dados = json.loads(linha)
-
     assert "\n" not in linha
     assert dados["level"] == "INFO"
     assert dados["method"] == "GET"
