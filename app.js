@@ -1,5 +1,7 @@
 const API_URL = '/api/incidentes';
 const STATUS_OPCOES = ['Aberto', 'Em Análise', 'Resolvido'];
+const APP_VERSION = 'v1.0.1';
+const HEALTH_URL = '/api/health';
 
 const form = document.getElementById('incident-form');
 const btnSalvar = document.getElementById('btn-salvar');
@@ -192,3 +194,32 @@ function renderizarTabela(incidentes) {
         tableBody.appendChild(tr);
     });
 }
+
+function inicializarRodape() {
+    const versionEl = document.getElementById('app-version');
+    if (versionEl) {
+        versionEl.textContent = `Versão: ${APP_VERSION}`;
+    }
+}
+
+async function verificarSaudeApi() {
+    const dotEl = document.getElementById('api-health-dot');
+    const textEl = document.getElementById('api-health-text');
+    if (!dotEl || !textEl) return;
+
+    try {
+        const response = await fetch(HEALTH_URL);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        dotEl.style.backgroundColor = '#22c55e';
+        textEl.textContent = 'API Online';
+        textEl.style.color = '#86efac';
+    } catch {
+        dotEl.style.backgroundColor = '#ef4444';
+        textEl.textContent = 'API Offline';
+        textEl.style.color = '#fca5a5';
+    }
+}
+
+inicializarRodape();
+verificarSaudeApi();

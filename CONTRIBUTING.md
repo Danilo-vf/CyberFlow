@@ -4,12 +4,13 @@
 - A branch `main` é protegida: nenhum push direto é permitido.
 - Toda alteração deve ser feita em uma branch curta criada a partir da `main`.
 - Ao terminar, abra um Pull Request para a `main`.
-- O PR só pode ser mesclado após aprovação de pelo menos 1 revisor (e, futuramente, após a pipeline passar).
+- O PR só pode ser mesclado após aprovação de pelo menos 1 revisor e após todas as etapas da pipeline de CI/DevSecOps passarem com sucesso.
 
 
 ## Padrão de nomes de branch
-- feature/nome-da-tarefa
-- fix/nome-do-bug
+- `feat/nome-da-tarefa`
+- `fix/nome-do-bug`
+- `docs/nome-da-documentacao`
 
 
 ## Padrão de commits
