@@ -4,85 +4,142 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CyberFlow - Gestão de Incidentes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header class="topbar">
-        <h1><span class="highlight">Cyber</span>Flow</h1>
-        <p>Centro de Operações de Segurança (SOC)</p>
-    </header>
+    <div class="fundo">
+        <div class="topo">
+            <header class="glass cabecalho">
+                <a class="marca" href="#incidentes" aria-label="CyberFlow, ir para Incidentes">
+                    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#7FA2FF"/><path d="M7 10h10M7 14h14M11 18h10" stroke="#0A0E14" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                    CyberFlow
+                </a>
+                <nav class="nav" aria-label="Principal">
+                    <a class="pill" href="#incidentes" data-nav="incidentes">Incidentes</a>
+                    <a class="pill" href="#novo" data-nav="novo">Novo incidente</a>
+                    <a class="pill" href="#saude" data-nav="saude">Saúde do sistema</a>
+                </nav>
+                <div class="status-topo">
+                    <span class="status-api" id="status-api" role="status">
+                        <span class="ponto" id="status-ponto" aria-hidden="true"></span>
+                        <span id="status-texto">Verificando API...</span>
+                        <span class="mono versao" id="status-versao"></span>
+                    </span>
+                    <a class="pill" href="http://localhost:3000" target="_blank" rel="noopener noreferrer">Grafana
+                        <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h7v7M14 4 6 12"/></svg>
+                    </a>
+                </div>
+            </header>
+        </div>
 
-    <div id="feedback-banner" role="status" aria-live="polite" style="display: none; max-width: 1200px; margin: 1rem auto 0; padding: 0.85rem 1.25rem; border-radius: 6px; font-weight: 500; text-align: center;"></div>
+        <div id="feedback-banner" class="feedback" role="status" aria-live="polite" hidden></div>
 
-    <div class="container">
-        <aside class="panel form-panel">
-            <h2 id="form-title">Registrar Incidente</h2>
-            <form id="incident-form">
-                <div class="form-group">
-                    <label for="titulo">Título do Incidente</label>
-                    <input type="text" id="titulo" name="titulo" required maxlength="150" placeholder="Ex: E-mail malicioso RH">
+        <main class="principal">
+
+            <!-- ========== Incidentes ========== -->
+            <section id="view-incidentes" class="view" hidden>
+                <div class="titulo-linha">
+                    <div>
+                        <h1>Incidentes</h1>
+                        <p class="sub">Registro, triagem e acompanhamento.</p>
+                    </div>
+                    <div class="acoes">
+                        <div class="busca-caixa">
+                            <svg class="busca-icone" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/></svg>
+                            <input id="busca" class="busca" type="search" aria-label="Buscar incidentes" placeholder="Buscar" autocomplete="off">
+                        </div>
+                        <a class="btn" href="#novo">
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5v11M3.5 9h11"/></svg>
+                            Novo incidente
+                        </a>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="categoria">Categoria (Tipo de Ataque)</label>
-                    <input type="text" id="categoria" name="categoria" required maxlength="80" placeholder="Ex: Phishing, Ransomware..." list="lista-categorias">
-                    <datalist id="lista-categorias">
-                        <option value="Phishing"></option>
-                        <option value="Ransomware"></option>
-                        <option value="Malware"></option>
-                        <option value="DDoS"></option>
-                        <option value="Vazamento de Dados"></option>
-                        <option value="Engenharia Social"></option>
-                        <option value="Acesso Indevido"></option>
-                    </datalist>
-                </div>
+                <div id="kpis" class="kpis" role="group" aria-label="Filtrar por status"></div>
 
-                <div class="form-group">
-                    <label for="descricao">Descrição</label>
-                    <textarea id="descricao" name="descricao" rows="4" required maxlength="1000" placeholder="Detalhes técnicos do evento..."></textarea>
+                <div class="duas-colunas">
+                    <section class="glass lista" aria-label="Lista de incidentes">
+                        <div class="colhead" aria-hidden="true">
+                            <span class="c-id">ID</span><span class="c-inc">Incidente</span><span class="c-cat">Categoria</span><span class="c-quando">Registrado</span><span class="c-status">Status</span>
+                        </div>
+                        <div id="lista"></div>
+                    </section>
+                    <aside id="detalhe" class="glass detalhe" aria-label="Detalhe do incidente"></aside>
                 </div>
+            </section>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary" id="btn-salvar">Salvar Incidente (Aberto)</button>
+            <!-- ========== Novo incidente ========== -->
+            <section id="view-novo" class="view estreita" hidden>
+                <a class="voltar" href="#incidentes">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg>
+                    Incidentes
+                </a>
+                <div class="titulo-bloco">
+                    <h1>Novo incidente</h1>
+                    <p class="sub">Comece por um modelo pronto ou preencha do zero.</p>
                 </div>
-            </form>
-        </aside>
+                <div class="duas-colunas novo">
+                    <section class="glass modelos" aria-label="Modelo">
+                        <h2>Modelo</h2>
+                        <div id="modelos-lista" class="modelos-lista"></div>
+                        <button type="button" id="btn-branco" class="zero">Começar em branco</button>
+                    </section>
 
-        <main class="panel table-panel">
-            <h2>Painel de Incidentes</h2>
-            <div class="table-responsive">
-                <table id="incident-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">ID</th>
-                            <th scope="col">Título</th>
-                            <th scope="col">Categoria</th>
-                            <th scope="col">Descrição</th>
-                            <th scope="col">Status Atual</th>
-                            <th scope="col">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="table-body">
-                    </tbody>
-                </table>
-            </div>
+                    <form id="incident-form" class="glass form" aria-label="Detalhes do incidente" novalidate>
+                        <h2>Detalhes do incidente</h2>
+                        <div>
+                            <label class="lbl" for="titulo">Título</label>
+                            <input class="inp" type="text" id="titulo" name="titulo" required maxlength="200" placeholder="Ex.: E-mail malicioso no RH" autocomplete="off">
+                        </div>
+                        <div>
+                            <label class="lbl" for="categoria">Categoria</label>
+                            <input class="inp" type="text" id="categoria" name="categoria" required maxlength="50" placeholder="Ex.: Phishing, Ransomware…" list="lista-categorias" autocomplete="off">
+                            <datalist id="lista-categorias">
+                                <option value="Phishing"></option>
+                                <option value="Ransomware"></option>
+                                <option value="Malware"></option>
+                                <option value="DDoS"></option>
+                                <option value="Vazamento de Dados"></option>
+                                <option value="Engenharia Social"></option>
+                                <option value="Acesso Indevido"></option>
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="lbl" for="descricao">Descrição</label>
+                            <textarea class="inp" id="descricao" name="descricao" rows="5" maxlength="2000" placeholder="Detalhes técnicos do evento…"></textarea>
+                        </div>
+                        <div class="form-rodape">
+                            <span id="form-dica" class="dica"></span>
+                            <button type="submit" id="btn-salvar" class="btn">Registrar incidente</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ========== Saúde do sistema ========== -->
+            <section id="view-saude" class="view" hidden>
+                <div class="titulo-linha">
+                    <div>
+                        <h1>Saúde do sistema</h1>
+                        <p class="sub">Estado da API e do banco, verificado a cada 15 segundos.</p>
+                    </div>
+                    <div class="acoes">
+                        <button type="button" id="btn-verificar" class="btn2">Verificar agora</button>
+                        <a class="btn" href="http://localhost:3000" target="_blank" rel="noopener noreferrer">
+                            Abrir no Grafana
+                            <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h7v7M14 4 6 12"/></svg>
+                        </a>
+                    </div>
+                </div>
+                <div id="saude-cards" class="kpis"></div>
+                <p class="nota">Latência, tráfego, taxa de erros e consumo de recursos ficam no painel do Grafana (<span class="mono">localhost:3000</span>). Esta tela mostra só o estado atual vindo de <span class="mono">/health</span>.</p>
+            </section>
+
         </main>
     </div>
-
-<footer style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem; margin-top: 2rem; padding: 1rem; color: #94a3b8; font-size: 0.875rem; border-top: 1px solid rgba(255, 255, 255, 0.08);">
-        <span>CyberFlow - Plataforma de Gestão de Incidentes</span>
-        <span>|</span>
-        <span id="app-version" style="font-weight: bold; color: #e2e8f0;">Versão: v1.0.1</span>
-        <span>|</span>
-        <span id="api-health" style="display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 500;">
-            <span id="api-health-dot" style="width: 10px; height: 10px; border-radius: 50%; background-color: #eab308; display: inline-block;"></span>
-            <span id="api-health-text">Verificando API...</span>
-        </span>
-        <span>|</span>
-        <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" style="padding: 0.35rem 0.75rem; background-color: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 4px; text-decoration: none; font-weight: 500;">
-            Abrir Grafana
-        </a>
-    </footer>
 
     <script src="app.js"></script>
 </body>
