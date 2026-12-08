@@ -23,7 +23,7 @@ jobs:
       - name: Rodar testes com cobertura mínima de 90%
         env:
           PYTHONPATH: .
-        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=90.1
+        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=90
 
       - name: Build da imagem Docker
         run: docker build -t cyberflow-backend .

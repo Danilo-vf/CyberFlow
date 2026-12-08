@@ -32,7 +32,7 @@ O projeto evoluiu em três entregas:
 |---|---|
 | **A1 – Marco 1** | MVP com API, banco, interface e testes; pipeline de CI no GitHub Actions |
 | **A2** | Docker (backend, PostgreSQL e frontend com nginx), Docker Compose, CD com publicação no Docker Hub, versionamento semântico, rollback e o padrão de projeto **Prototype** |
-| **A3 – Final** | Pipeline DevSecOps (SAST, dependências e imagem), observabilidade com Prometheus e Grafana, logs estruturados, validação de entrada e documentação completa |
+| **A3 – Final** | Pipeline DevSecOps (SAST, dependências e imagem), observabilidade com Prometheus e Grafana, logs estruturados, validação de entrada, correção de XSS, interface executiva e documentação completa (versão **v1.1.0**) |
 
 Fluxo coberto pela aplicação:
 
@@ -69,6 +69,18 @@ flowchart LR
 - O **backend** expõe a API, o `GET /health` e o `GET /metrics`, e escreve logs JSON no `stdout`.
 - O **Prometheus** coleta as métricas e o **Grafana** exibe o dashboard "CyberFlow – Observabilidade", já provisionado.
 
+## Interface
+
+A interface é um app de página única (HTML, CSS e JavaScript puro) servido pelo nginx, com visual de vidro escuro. Todo conteúdo vindo da API entra na tela como texto (`textContent`), o que impede XSS.
+
+| Tela | O que faz |
+|---|---|
+| **Incidentes** (`#incidentes`) | KPIs por status que funcionam como filtro, busca, lista, detalhe do incidente e botões de andamento (`Aberto`, `Em Análise`, `Resolvido`) |
+| **Novo incidente** (`#novo`) | Cria a partir de um dos 6 modelos (padrão Prototype, via `/modelos-incidente` e `/incidentes/modelos/<modelo>/clonar`) ou em branco |
+| **Saúde do sistema** (`#saude`) | Estado da API e do banco vindo de `/health`, atualizado a cada 15 s, com atalho para o Grafana |
+
+O cabeçalho mostra se a API está online, a versão e o link do Grafana. A interface se adapta a telas de celular.
+
 ## Pipeline CI/CD e DevSecOps
 
 ```mermaid
@@ -96,7 +108,7 @@ flowchart LR
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
-| `ci.yml` | push e PR para a `main` | instala as dependências de desenvolvimento, roda o `pytest`, constrói a imagem Docker e confere que o app inicia nela |
+| `ci.yml` | push e PR para a `main` | instala as dependências de desenvolvimento, roda o `pytest` com **cobertura mínima de 90%**, constrói a imagem Docker e confere que o app inicia nela |
 | `devsecops.yml` | push e PR para a `main` | SAST (Bandit), auditoria de dependências (pip-audit), scan da imagem e do repositório (Trivy); falha em vulnerabilidades **HIGH/CRITICAL** |
 | `cd.yml` | push na `main` e tags `vX.Y.Z` | publica a imagem no Docker Hub, sobe o container e verifica a API |
 | `rollback.yml` | manual (Actions) | volta para uma versão anterior da imagem (veja [docs/ROLLBACK.md](docs/ROLLBACK.md)) |
@@ -223,6 +235,12 @@ O backend envia **logs** e **métricas**; o Prometheus coleta e o Grafana exibe.
 
 Detalhes e instruções para a demonstração em [monitoring/README.md](monitoring/README.md).
 
+**Tráfego para a demonstração:** o script `scripts/gerar_trafego.py` (só biblioteca padrão do Python) gera requisições normais e erros 4xx de propósito, para os painéis terem dados:
+
+```bash
+python scripts/gerar_trafego.py --duracao 90 --rps 5 --erros 0.2
+```
+
 ## DevSecOps
 
 A pipeline `devsecops.yml` roda quatro verificações a cada push e Pull Request:
@@ -251,19 +269,19 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-Os testes usam um banco SQLite temporário e cobrem criação, validação de entrada, listagem, atualização de status, o padrão Prototype, `/health`, `/metrics` e os erros em JSON. Para ver a cobertura: `pip install pytest-cov` e `pytest --cov=app --cov-report=term-missing`.
+São 67 testes, com cerca de 97% de cobertura de `app.py`. Eles usam um banco SQLite temporário e cobrem criação, validação de entrada, listagem, atualização de status, o padrão Prototype, `/health`, `/metrics`, os erros em JSON, o contrato da API e o caminho PostgreSQL (com mock). A CI reprova se a cobertura ficar abaixo de 90%. Para ver a cobertura: `pytest --cov=app --cov-report=term-missing`.
 
 ## Versionamento e rollback
 
 As imagens Docker usam versionamento semântico (tags `vX.Y.Z`) e são publicadas no Docker Hub pelo pipeline de CD como `<usuário>/cyberflow-backend`. Pushes na `main` publicam também `latest` e `sha-<commit>`.
 
-Para lançar uma versão: `git tag -a vX.Y.Z -m "descrição"` e `git push origin vX.Y.Z`.
+A versão atual é a **v1.1.0**. Para lançar uma versão: `git tag -a vX.Y.Z -m "descrição"` e `git push origin vX.Y.Z`.
 
 Para voltar a uma versão anterior, use o workflow **Rollback** na aba Actions. Passo a passo em [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
 ## Análise de riscos e post-mortem
 
-> **Seção a completar pelo Caio (QA).** Abaixo, a base com o que foi encontrado na revisão do repositório de 02/12/2026; ajuste o texto e a coluna de status.
+A análise completa, com responsáveis e a situação verificada na `main`, está em [docs/ANALISE_RISCOS_POST_MORTEM_CAIO.md](docs/ANALISE_RISCOS_POST_MORTEM_CAIO.md). Abaixo, o resumo.
 
 ### Riscos identificados
 
@@ -272,24 +290,34 @@ Para voltar a uma versão anterior, use o workflow **Rollback** na aba Actions. 
 | Dependências com vulnerabilidades conhecidas (Flask 3.0.3 e flask-cors 4.0.1) | Exposição a falhas já públicas | Atualização para Flask 3.1.3 e flask-cors 6.0.0; pip-audit e Trivy na pipeline | ✅ Corrigido |
 | Entrada inválida na API gerava erro 500 e aceitava textos gigantes | Instabilidade e abuso da API | Validação de tipos e tamanhos, limite de corpo e erros em JSON | ✅ Corrigido |
 | Ausência de health check e de métricas | Falhas só percebidas pelo usuário | `/health`, `/metrics`, logs JSON e dashboard no Grafana | ✅ Corrigido |
-| XSS armazenado: o frontend montava a tabela com `innerHTML` sem escapar | Execução de script no navegador de quem lista os incidentes | Escapar o conteúdo no `app.js` (`textContent`) | ⏳ _atualizar quando o PR do XSS for mergeado_ |
+| XSS armazenado: o frontend montava a tabela com `innerHTML` sem escapar | Execução de script no navegador de quem lista os incidentes | Dados externos entram na tela como texto (`textContent`), sem `innerHTML` | ✅ Corrigido (PR #30) |
 | CORS aberto a qualquer origem (`*`) | Chamadas à API de sites não autorizados | Padrão restrito ao frontend local; configurável por `CORS_ORIGINS` | ✅ Corrigido |
 | Container rodando como root com servidor de desenvolvimento | Maior superfície de ataque | gunicorn, usuário não-root e HEALTHCHECK | ✅ Corrigido |
 | Segredos no repositório | Vazamento de credenciais | Tudo em `.env` (ignorado pelo Git) e Secrets; Trivy fs verifica segredos | ✅ Controlado |
 | cAdvisor pode não funcionar no Docker Desktop do Windows | Falta de métricas por container | Dashboard usa as métricas `process_*` do próprio backend | ✅ Plano B pronto |
-| Falha de rede ou de Docker durante a demonstração | Demonstração interrompida | Plano de contingência (ver abaixo) | ⏳ _Caio_ |
+| Falha de rede ou de Docker durante a demonstração | Demonstração interrompida | Plano de contingência (ver abaixo) | ✅ Plano definido |
 
 ### Post-mortem simplificado: revisão de 02/12/2026
 
 - **O que aconteceu:** a revisão do repositório antes da A3 encontrou dependências vulneráveis, entrada sem validação, XSS armazenado, ausência de health check e métricas, e o workflow DevSecOps vermelho na `main` após o PR #26.
 - **Impacto:** nenhum dado real foi afetado (ambiente acadêmico), mas a pipeline DevSecOps reprovava todas as execuções e a API respondia erro 500 a entradas malformadas.
 - **Causa raiz:** as dependências foram fixadas na A1 e nunca reavaliadas; a validação cobria só os campos obrigatórios; segurança e observabilidade não faziam parte da pipeline até a A3.
-- **Correção:** PRs #27 (dependências), #28 (validação, `/health`, `/metrics` e logs) e o PR de monitoramento; correção do XSS no frontend.
+- **Correção:** PRs #27 (dependências), #28 (validação, `/health`, `/metrics` e logs), #29 (Prometheus e Grafana), #30 (correção do XSS), #31 (rodapé com versão e status), #33 (testes de QA) e #34 (interface executiva).
 - **Lições aprendidas:** automatizar a auditoria de dependências evita surpresas; validar toda entrada externa; observabilidade deve existir desde o início para detectar problemas antes do usuário.
 
 ### Plano de contingência da demonstração
 
-> _A completar pelo Caio._ Sugestão: vídeo gravado do ciclo completo, prints do dashboard, `docker compose` já no ar antes da apresentação e plano B sem o cAdvisor.
+Os ensaios completos foram planejados para 07 e 08/12 (roteiro e folha de registro em [docs/ENSAIOS_CONTINGENCIA_CAIO.md](docs/ENSAIOS_CONTINGENCIA_CAIO.md)). Plano B se algo falhar na hora:
+
+1. **Vídeo gravado** do ciclo completo (commit, pipelines, build/deploy e dashboard), guardado localmente.
+2. **Prints do dashboard** com tráfego, latência e taxa de erro visíveis.
+3. **`docker compose` já no ar** e conferido com `docker compose ps` antes da apresentação.
+4. **Sem cAdvisor:** não ativar o perfil `cadvisor`; os painéis usam as métricas `process_*` do backend.
+5. **Sem rede:** demonstrar com o vídeo e os prints locais.
+
+### Demonstração do bloqueio por dependência vulnerável
+
+Para mostrar a pipeline barrando uma mudança insegura, usa-se uma branch separada que reintroduz `flask-cors==4.0.1` (CVE-2024-6221). O `pip-audit` e o Trivy reprovam o Pull Request, que não deve ser mergeado. Passo a passo em [docs/DEMO_DEPENDENCIA_VULNERAVEL.md](docs/DEMO_DEPENDENCIA_VULNERAVEL.md).
 
 ## Fluxo de contribuição
 
@@ -307,17 +335,18 @@ Mais detalhes em [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 ```
 CyberFlow/
 ├── .github/workflows/      # ci.yml, devsecops.yml, cd.yml, rollback.yml
-├── docs/                   # PATTERN_PROTOTYPE.md, ROLLBACK.md
+├── docs/                   # Prototype, rollback, riscos e post-mortem, demo e ensaios
+├── scripts/                # gerar_trafego.py (tráfego para a demonstração)
 ├── monitoring/             # Prometheus, provisioning do Grafana e dashboard
 ├── patterns/               # Padrão Prototype (modelos de incidente)
-├── tests/                  # test_app.py, test_prototype.py, test_observabilidade.py
+├── tests/                  # API, Prototype, observabilidade, contrato e PostgreSQL (mock)
 ├── app.py                  # Backend Flask (API, /health, /metrics, logs)
 ├── index.html, app.js, style.css   # Frontend
 ├── nginx.conf              # Proxy /api/ → backend
 ├── Dockerfile              # Imagem do backend (gunicorn, não-root)
 ├── docker-compose.yml      # db, backend, frontend, prometheus, grafana, cadvisor
 ├── requirements.txt        # Dependências de produção
-├── requirements-dev.txt    # + pytest
+├── requirements-dev.txt    # + pytest e pytest-cov
 ├── .env.example            # Modelo do .env
 ├── CONTRIBUTING.md
 └── README.md
@@ -330,4 +359,4 @@ CyberFlow/
 | Danilo Vilela | Infraestrutura e DevSecOps: repositório, proteção da `main`, CI/CD, Docker e pipeline de segurança |
 | Guilherme Borges | Backend e observabilidade: API, banco, métricas, logs e dashboard |
 | Filipe Portela | Frontend e documentação |
-| Caio Peryco | Qualidade (QA), testes e demonstração ao vivo |
+| Caio de Almeida Perez | Qualidade (QA), testes e demonstração ao vivo |
