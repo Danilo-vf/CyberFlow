@@ -359,4 +359,4 @@ CyberFlow/
 | Danilo Vilela | Infraestrutura e DevSecOps: repositório, proteção da `main`, CI/CD, Docker e pipeline de segurança |
 | Guilherme Borges | Backend e observabilidade: API, banco, métricas, logs e dashboard |
 | Filipe Portela | Frontend e documentação |
-| Caio de Almeida Perez | Qualidade (QA), testes e demonstração ao vivo |
+| Caio de Almeida Perez | Qualidade (QA) e testes|
