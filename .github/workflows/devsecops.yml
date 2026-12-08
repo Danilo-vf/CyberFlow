@@ -25,7 +25,7 @@ jobs:
         run: pip install bandit
 
       - name: Rodar Bandit
-        run: bandit -r app.py
+        run: bandit -r app.py patterns
 
   dependencias:
     name: Dependências (pip-audit)
